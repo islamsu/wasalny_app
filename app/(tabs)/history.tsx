@@ -12,7 +12,6 @@ export default function HistoryScreen() {
   const colors = useColors();
   const { fontScale } = useWasalnyState();
   const [selected, setSelected] = useState<(typeof rides)[number] | null>(null);
-  const [downloaded, setDownloaded] = useState(false);
   const me = trpc.auth.me.useQuery();
   useEffect(() => { setSelected(null); }, [me.data?.id]);
   const historyQuery = trpc.rides.mine.useQuery(undefined, { retry: false, refetchInterval: 10_000 });
@@ -25,7 +24,7 @@ export default function HistoryScreen() {
     {historyQuery.error && <Text accessibilityRole="alert" style={{ color: colors.error }}>{historyQuery.error.message}</Text>}
     <Text style={{ color: colors.muted }}>{historyQuery.isLoading ? "جاري التحميل…" : `${displayedRides.length} مشوار`}</Text>
     <View style={styles.filterRow}><Text style={[styles.filterActive, { color: colors.primary, borderColor: colors.primary }]}>كل المشاوير</Text><Text style={[styles.filter, { color: colors.muted }]}>هذا الشهر</Text></View>
-    {displayedRides.map((ride) => <Pressable key={ride.id} onPress={() => { setSelected(ride); setDownloaded(false); }} style={({ pressed }) => [styles.rideCard, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.75 }]}><View style={[styles.vehicleIcon, { backgroundColor: "#E8F5EE" }]}><Text style={styles.vehicleEmoji}>{ride.vehicle === "سيارة" ? "🚗" : "🛺"}</Text></View><View style={styles.rideCopy}><Text style={[styles.route, { color: colors.foreground }]}>{ride.route}</Text><Text style={[styles.rideMeta, { color: colors.muted }]}>{ride.date} · {ride.time}</Text><View style={styles.rideBottom}><Text style={[styles.status, { color: colors.success }]}>● {ride.status}</Text><Text style={[styles.vehicle, { color: colors.muted }]}>{ride.vehicle} · نقدي</Text></View></View><View style={styles.fareBlock}><Text style={[styles.fare, { color: colors.foreground }]}>{ride.fare}</Text><Text style={[styles.arrow, { color: colors.primary }]}>‹</Text></View></Pressable>)}
+    {displayedRides.map((ride) => <Pressable key={ride.id} onPress={() => setSelected(ride)} style={({ pressed }) => [styles.rideCard, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.75 }]}><View style={[styles.vehicleIcon, { backgroundColor: "#E8F5EE" }]}><Text style={styles.vehicleEmoji}>{ride.vehicle === "سيارة" ? "🚗" : "🛺"}</Text></View><View style={styles.rideCopy}><Text style={[styles.route, { color: colors.foreground }]}>{ride.route}</Text><Text style={[styles.rideMeta, { color: colors.muted }]}>{ride.date} · {ride.time}</Text><View style={styles.rideBottom}><Text style={[styles.status, { color: colors.success }]}>● {ride.status}</Text><Text style={[styles.vehicle, { color: colors.muted }]}>{ride.vehicle} · نقدي</Text></View></View><View style={styles.fareBlock}><Text style={[styles.fare, { color: colors.foreground }]}>{ride.fare}</Text><Text style={[styles.arrow, { color: colors.primary }]}>‹</Text></View></Pressable>)}
   </ScrollView>
   <Modal transparent animationType="slide" visible={Boolean(selected)} onRequestClose={() => setSelected(null)}>
     <View style={styles.backdrop}><View style={[styles.sheet, { backgroundColor: colors.background }]}>
