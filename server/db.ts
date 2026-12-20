@@ -7,6 +7,7 @@ import { ENV } from "./_core/env";
 import { mysqlConnectionOptions } from "./_core/mysql-config";
 import { canSelectCarOffer, validateCarOfferInput } from "../shared/bidding";
 import { storagePut } from "./storage";
+import { assertDocumentContent } from "./_core/file-signature";
 import { summarizeRatings } from "../shared/ratings";
 import { assertActiveUser, assertRole, assertDriverOnboarding, assertDriverDocumentType, assertOperationalDriver, assertSensitiveAdmin } from "./_core/authorization";
 import { businessTransaction, durableCommand } from "./business-transactions";
@@ -267,9 +268,11 @@ export async function createDriverDocument(input: { userId: number; documentType
   if (!input.dataBase64 || input.dataBase64.length > 15_000_000) throw new Error("ملف المستند غير صالح أو كبير جداً");
   // Upload is also a legitimate onboarding entry point for authenticated families.
   // Existing approved/rejected profiles are preserved by the atomic helper.
+  const bytes = Buffer.from(input.dataBase64, "base64");
+  assertDocumentContent(bytes, input.mimeType);
   await ensureDriverProfile(input.userId);
   // Immutable object keys prevent replacing an already-approved document's bytes.
-  const uploaded = await storagePut(`drivers/${input.userId}/${input.documentType}/${randomUUID()}/${input.fileName}`, Buffer.from(input.dataBase64, "base64"), input.mimeType);
+  const uploaded = await storagePut(`drivers/${input.userId}/${input.documentType}/${randomUUID()}/${input.fileName}`, bytes, input.mimeType);
   await db.transaction(async tx => {
     const actor = (await tx.select().from(users).where(eq(users.id, input.userId)).for("update"))[0];
     assertDriverOnboarding(actor);
@@ -345,6 +348,8 @@ export async function listDriverRatings(driverUserId: number) { const db = await
 export async function getDriverRatingSummary(driverUserId: number) { const ratings = await listDriverRatings(driverUserId); const summary = summarizeRatings(ratings.map((item) => item.rating)); return { ...summary, ratings }; }
 export async function recordNotificationEvent(input: { userId: number; eventKey: string; eventType: string; title: string; body: string; data?: Record<string, unknown> }) { const db = await getDb(); if (!db) return false; try { await db.insert(notificationEvents).values({ userId: input.userId, eventKey: input.eventKey, eventType: input.eventType, title: input.title, body: input.body, data: JSON.stringify(input.data ?? {}) }); return true; } catch (error) { if (String(error).toLowerCase().includes("duplicate")) return false; throw error; } }
 export async function registerPushToken(input: typeof pushTokens.$inferInsert) { assertActiveUser(await getUserById(input.userId)); const db = await getDb(); if (!db) throw new Error("Database not available"); await db.insert(pushTokens).values(input).onDuplicateKeyUpdate({ set: { userId: input.userId, platform: input.platform, updatedAt: new Date() } }); }
+export async function deletePushTokens(tokens: string[]) { if (!tokens.length) return; const db = await getDb(); if (!db) return; await db.delete(pushTokens).where(inArray(pushTokens.token, tokens)); }
+export async function releaseNotificationEvent(eventKey: string) { const db = await getDb(); if (!db) return; await db.delete(notificationEvents).where(eq(notificationEvents.eventKey, eventKey)); }
 export async function getPushTokens(userId: number) { const db = await getDb(); if (!db) return []; return db.select().from(pushTokens).where(eq(pushTokens.userId, userId)); }
 
 export async function listAdminSettings(actorUserId?: number) { assertRole(actorUserId === undefined ? undefined : await getUserById(actorUserId), "admin"); const db = await getDb(); if (!db) return []; return db.select().from(adminSettings).orderBy(adminSettings.settingKey); }

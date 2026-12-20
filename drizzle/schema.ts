@@ -148,7 +148,13 @@ export const rides = mysqlTable("rides", {
   acceptedAt: timestamp("acceptedAt"),
   completedAt: timestamp("completedAt"),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({
+  // Driver request feed: open rides by type, then a pickup bounding box.
+  statusVehicleIdx: index("ride_status_vehicle_idx").on(table.status, table.vehicleType, table.pickupLat),
+  familyRequestedIdx: index("ride_family_requested_idx").on(table.familyUserId, table.requestedAt),
+  // Active-trip guard for drivers.
+  driverStatusIdx: index("ride_driver_status_idx").on(table.driverUserId, table.status),
+}));
 
 export const favoriteDrivers = mysqlTable("favoriteDrivers", {
   id: int("id").autoincrement().primaryKey(),
@@ -213,7 +219,7 @@ export const pushTokens = mysqlTable("pushTokens", {
   platform: mysqlEnum("platform", ["android", "ios", "web"]).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({ userIdx: index("push_token_user_idx").on(table.userId) }));
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;

@@ -62,7 +62,7 @@ describe("Gate 1 database business authorization (no database connection)", () =
     expect(state.update).not.toHaveBeenCalled();
   });
   it("unknown upload document types are rejected before onboarding or object storage", async () => {
-    await expect(createDriverDocument({ userId: 7, documentType: "unrecognized", fileName: "file.pdf", mimeType: "application/pdf", dataBase64: "dGVzdA==" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(createDriverDocument({ userId: 7, documentType: "unrecognized", fileName: "file.pdf", mimeType: "application/pdf", dataBase64: "JVBERi0xLjQK" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(state.insertValues).not.toHaveBeenCalled();
     expect(state.storagePut).not.toHaveBeenCalled();
   });
@@ -70,7 +70,7 @@ describe("Gate 1 database business authorization (no database connection)", () =
     const actor = { id: 7, appRole, userStatus: "active" };
     state.rows = [[actor], [actor], [{ userId: 7, verificationStatus: "pending" }], [actor], [{ userId: 7 }], [{ userId: 7, documentType: "payment", status: "pending" }]];
     state.storagePut.mockResolvedValue({ key: "drivers/7/payment/unit/file.pdf", url: "/unit" });
-    await expect(createDriverDocument({ userId: 7, documentType: "payment", fileName: "file.pdf", mimeType: "application/pdf", dataBase64: "dGVzdA==" })).resolves.toMatchObject({ status: "pending" });
+    await expect(createDriverDocument({ userId: 7, documentType: "payment", fileName: "file.pdf", mimeType: "application/pdf", dataBase64: "JVBERi0xLjQK" })).resolves.toMatchObject({ status: "pending" });
     expect(state.insertValues).toHaveBeenNthCalledWith(1, { userId: 7, vehicleType: "car", verificationStatus: "pending", verifiedAt: null, verifiedBy: null });
     expect(state.insertValues).toHaveBeenNthCalledWith(2, expect.objectContaining({ documentType: "payment", status: "pending", reviewedBy: null }));
     expect(state.duplicateUpdate).toHaveBeenCalledWith({ set: { userId: 7 } });

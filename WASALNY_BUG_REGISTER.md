@@ -57,3 +57,25 @@
 | WAS-018 | P1 | Idempotency | Ride creation and ride status changes have no server request key/replay result. | **OPEN** | Add schema-backed idempotency and live retry tests. |
 | WAS-019 | P1 | Server authority | Family active-ride UI still simulates driver acceptance/progression and hardcodes trip details. | **OPEN** | Replace local stage with active ride/detail polling and role-limited server transitions. |
 | WAS-020 | P1 | Authorization | Family/driver status mutation permissions are broader than the required lifecycle policy. | **OPEN** | Add role-specific transition rules and authenticated API tests. |
+
+## Phase 4 verification and fixes — 20 December 2026
+
+Each open item was re-checked against the current source. Local evidence: `pnpm check`, `pnpm lint`, `pnpm build` and `pnpm test` (310 passed, 3 skipped) all pass. All 13 migrations, including `0012_ride_and_push_indexes`, were applied to a disposable local MySQL 8.0 server over verified TLS (test CA, `ssl-mode=VERIFY_IDENTITY`). A temporary copy of `tests/business-locks.staging.test.ts`, pointed at that local database instead of staging, passed (durable replay and competing assignment). Staging and production were not touched.
+
+| ID | Status now | Evidence |
+| -- | -- | -- |
+| WAS-002 | FIXED IN SOURCE | `listOpenCarRequests` gates on fresh location, 5 km exact distance, vehicle type, online/approved/active and no active trip. |
+| WAS-003 | FIXED IN SOURCE | Bounding-box prefilter plus Haversine `distanceKm`; coordinate validation; 15-minute staleness. Spoofing controls remain a device-level concern. |
+| WAS-004 | FIXED; VERIFIED ON LOCAL MYSQL | `selectCarOffer` runs inside `durableCommand` with row locks, conditional update and active-trip recheck; the concurrency test passed against real MySQL. |
+| WAS-005 | FIXED | The last client debug log (`lib/theme-provider.tsx`) was removed. |
+| WAS-006 | FIXED IN SOURCE | `useWasalnyState` derives role, subscription and online state from the server; only font scale is local. `shared/mock-map.ts` is no longer imported by the app. |
+| WAS-007 | PARTIALLY FIXED | `.github/workflows/ci.yml` added (check, lint, test, build; read-only permissions). Device/Android runs are still outstanding. |
+| WAS-008 | PARTIALLY FIXED | Uploads are now checked by file signature (JPEG/PNG/PDF must match the declared type) and limited to 10 MB decoded, before any profile or storage write (`server/_core/file-signature.ts`). Malware scanning and retention still need infrastructure. |
+| WAS-009 | PARTIALLY FIXED | Migration `0012` adds `rides(status, vehicleType, pickupLat)`, `rides(familyUserId, requestedAt)`, `rides(driverUserId, status)` and `pushTokens(userId)`. Foreign keys still need a data audit of the live database. |
+| WAS-010 | REQUIRES PRODUCT DECISION | See WAS-021. |
+| WAS-011 | PARTIALLY FIXED | Tokens whose Expo ticket returns `DeviceNotRegistered` are deleted. Push failures no longer turn a committed ride/offer/rating/status change into an API error; the notification key is released so a retried request can resend. Receipt polling (a scheduled job) is still outstanding. |
+| WAS-012 | OPEN — NEEDS DEVICE | Physical Android release build, restricted Maps key and provider billing cannot be verified without a device and the production key. |
+| WAS-018 | FIXED; VERIFIED ON LOCAL MYSQL | `keyedProcedure` requires an idempotency key; `durableCommand` stores the fingerprint and response in `businessIdempotency` in the same transaction; the client keeps keys in `lib/pending-operation.ts`. |
+| WAS-019 | FIXED IN SOURCE | The family screen's ride stage is derived from `rides.current` / `rides.detail` polling; no simulated acceptance or hardcoded trip details remain. |
+| WAS-020 | FIXED IN SOURCE | Families may only cancel their own rides; drivers may only move rides assigned to them, through `requested→cancelled`, `accepted→arriving|cancelled`, `arriving→active|cancelled`, `active→completed|cancelled`. |
+| WAS-021 | P1 — OPEN, REQUIRES PRODUCT DECISION | Families can request `toktok` and `fast` rides, but the driver feed (`listOpenCarRequests`) and offers only handle `car`. No driver ever receives a toktok or fastest request. Decide the toktok flow (bidding like cars, or fixed fare with direct accept) and what `fast` means before implementing. |
